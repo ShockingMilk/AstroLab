@@ -1,14 +1,12 @@
 """Unit tests for Picamera2 live control handling."""
 
 import unittest
-
 from unittest.mock import MagicMock, patch
 
-from astro_assist.camera.picamera_backend import PicameraBackend
 from astro_assist.camera.manager import CameraManager
+from astro_assist.camera.picamera_backend import PicameraBackend
 from astro_assist.common.enums import CameraState
 from astro_assist.common.exceptions import CameraError
-
 
 SETTINGS = {
     "sensor_mode": "4056:3040:12:P",
@@ -247,9 +245,7 @@ class CameraManagerControlTests(unittest.TestCase):
 
         manager.set_controls({"ExposureTime": 2000})
 
-        backend.set_controls.assert_called_once_with(
-            {"ExposureTime": 2000}
-        )
+        backend.set_controls.assert_called_once_with({"ExposureTime": 2000})
 
 
 if __name__ == "__main__":

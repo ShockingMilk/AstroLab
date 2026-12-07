@@ -2,6 +2,7 @@
 
 import tkinter as tk
 
+
 class StatusBar(tk.Frame):
     """Display camera, profile, and performance status."""
 

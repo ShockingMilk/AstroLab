@@ -1,8 +1,7 @@
-"""Tests for main window command and live-controls behavior."""
+"""Tests for main window command and preview behavior."""
 
 import unittest
-
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from astro_assist.common.exceptions import CameraError
 from astro_assist.ui.main_window import MainWindow
@@ -23,6 +22,10 @@ class MainWindowTests(unittest.TestCase):
         self.window.live_controls = MagicMock()
         self.window.controls = MagicMock()
         self.window.preview = MagicMock()
+        self.window.preview.processor.ZOOM_STEP = 0.25
+        self.window.preview.zoom = 1.0
+        self.window.preview.focus_score = 0.0
+        self.window.preview_tools = MagicMock()
         self.window.status = MagicMock()
         self.window.header = MagicMock()
 
@@ -63,7 +66,7 @@ class MainWindowTests(unittest.TestCase):
                 "rotation": 180,
             },
             "profiles": self.window.profiles,
-            "ui": {},
+            "ui": {"show_fps": True},
         }
 
     def test_live_controls_open(self) -> None:
@@ -72,9 +75,7 @@ class MainWindowTests(unittest.TestCase):
         self.window.live_controls.grid.assert_called_once()
         self.window.live_controls.grid_remove.assert_not_called()
         self.assertTrue(self.window.live_controls_open)
-        self.window.controls.set_live_controls_open.assert_called_once_with(
-            True
-        )
+        self.window.controls.set_live_controls_open.assert_called_once_with(True)
 
     def test_live_controls_close(self) -> None:
         self.window.live_controls_open = True
@@ -84,14 +85,52 @@ class MainWindowTests(unittest.TestCase):
         self.window.live_controls.grid_remove.assert_called_once()
         self.window.live_controls.grid.assert_not_called()
         self.assertFalse(self.window.live_controls_open)
-        self.window.controls.set_live_controls_open.assert_called_once_with(
-            False
-        )
+        self.window.controls.set_live_controls_open.assert_called_once_with(False)
 
     def test_crosshair_toggle_is_forwarded_to_preview(self) -> None:
         self.window._handle_crosshair()
 
         self.window.preview.toggle_crosshair.assert_called_once()
+
+    def test_zoom_in_updates_preview_and_label(self) -> None:
+        self.window.preview.adjust_zoom.return_value = 1.25
+
+        self.window._handle_zoom_in()
+
+        self.window.preview.adjust_zoom.assert_called_once_with(0.25)
+        self.window.preview_tools.update_zoom.assert_called_once_with(1.25)
+
+    def test_zoom_out_updates_preview_and_label(self) -> None:
+        self.window.preview.adjust_zoom.return_value = 1.0
+
+        self.window._handle_zoom_out()
+
+        self.window.preview.adjust_zoom.assert_called_once_with(-0.25)
+        self.window.preview_tools.update_zoom.assert_called_once_with(1.0)
+
+    def test_zoom_reset_updates_preview_and_label(self) -> None:
+        self.window.preview.zoom = 1.0
+
+        self.window._handle_zoom_reset()
+
+        self.window.preview.reset_zoom.assert_called_once()
+        self.window.preview_tools.update_zoom.assert_called_once_with(1.0)
+
+    def test_focus_toggle_is_forwarded_to_preview(self) -> None:
+        self.window._handle_focus_toggle(True)
+
+        self.window.preview.set_focus_peaking.assert_called_once_with(True)
+        self.window.status.update_status.assert_called_once_with(
+            "Focus peaking enabled"
+        )
+
+    def test_focus_toggle_can_be_disabled(self) -> None:
+        self.window._handle_focus_toggle(False)
+
+        self.window.preview.set_focus_peaking.assert_called_once_with(False)
+        self.window.status.update_status.assert_called_once_with(
+            "Focus peaking disabled"
+        )
 
     def test_display_mode_switches_out_of_fullscreen(self) -> None:
         self.window._handle_display_mode()

@@ -1,11 +1,11 @@
 """Application command controls and live camera adjustments."""
 
 import tkinter as tk
-
 from collections.abc import Callable
 from typing import Any
 
 from astro_assist.common.exceptions import CameraError
+
 
 class ControlPanel(tk.Frame):
     """Display profile selection and application commands."""
@@ -368,14 +368,15 @@ class LiveControlsPanel(tk.Frame):
             anchor="w",
         ).pack(side="left", fill="x", expand=True)
 
-        is_integer = (
-            isinstance(minimum, int)
-            and isinstance(maximum, int)
-        )
+        is_integer = isinstance(minimum, int) and isinstance(maximum, int)
 
-        resolution = 1 if is_integer else max(
-            (maximum - minimum) / 200,
-            0.01,
+        resolution = (
+            1
+            if is_integer
+            else max(
+                (maximum - minimum) / 200,
+                0.01,
+            )
         )
 
         scale = tk.Scale(
@@ -394,8 +395,9 @@ class LiveControlsPanel(tk.Frame):
             activebackground=self.accent,
             highlightthickness=0,
             bd=0,
-            command=lambda value, key=name, fmt=formatter:
-                self._on_scalar_change(key, value, fmt),
+            command=lambda value, key=name, fmt=formatter: self._on_scalar_change(
+                key, value, fmt
+            ),
         )
         scale.set(current)
         scale.pack(fill="x", padx=2)
@@ -478,8 +480,7 @@ class LiveControlsPanel(tk.Frame):
                 activebackground=self.accent,
                 highlightthickness=0,
                 bd=0,
-                command=lambda value, i=index:
-                    self._on_colour_gain_change(i, value),
+                command=lambda value, i=index: self._on_colour_gain_change(i, value),
             )
             scale.set(self._colour_gain_values[index])
             scale.pack(fill="x", padx=2)
@@ -509,15 +510,10 @@ class LiveControlsPanel(tk.Frame):
         value = float(raw_value)
 
         limits = self.supported[name]
-        if (
-            isinstance(limits[0], int)
-            and isinstance(limits[1], int)
-        ):
-            value = int(round(value))
+        if isinstance(limits[0], int) and isinstance(limits[1], int):
+            value = round(value)
 
-        self._value_labels[name].configure(
-            text=formatter(float(value))
-        )
+        self._value_labels[name].configure(text=formatter(float(value)))
 
         self._apply_controls({name: value})
 
@@ -530,13 +526,9 @@ class LiveControlsPanel(tk.Frame):
         value = float(raw_value)
         self._colour_gain_values[index] = value
 
-        self._value_labels[f"ColourGains:{index}"].configure(
-            text=f"{value:.2f}"
-        )
+        self._value_labels[f"ColourGains:{index}"].configure(text=f"{value:.2f}")
 
-        self._apply_controls(
-            {"ColourGains": tuple(self._colour_gain_values)}
-        )
+        self._apply_controls({"ColourGains": tuple(self._colour_gain_values)})
 
     def _toggle_auto(self, name: str) -> None:
         """Enable or disable the selected automatic camera mode."""

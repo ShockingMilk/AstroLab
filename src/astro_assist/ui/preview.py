@@ -6,6 +6,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 
+from astro_assist.camera.preview_processor import PreviewProcessor
+
 
 class CameraPreview(tk.Frame):
     """Display camera frames while preserving their aspect ratio."""
@@ -20,6 +22,11 @@ class CameraPreview(tk.Frame):
         self.show_crosshair = settings.get("show_crosshair", True)
         self.image_reference = None
 
+        self.processor = PreviewProcessor()
+        self.zoom = 1.0
+        self.focus_peaking = False
+        self.focus_score = 0.0
+
         self.preview_label = tk.Label(
             self,
             bg="#000000",
@@ -27,23 +34,18 @@ class CameraPreview(tk.Frame):
             highlightthickness=0,
         )
         self.preview_label.pack(fill="both", expand=True)
-
         self.preview_label.bind("<Configure>", self._on_resize)
 
         self.latest_frame: np.ndarray | None = None
         self.pending_resize = False
 
-    # ------------------------------------------------------------------
-    # Image display
-    # ------------------------------------------------------------------
-
     def display_frame(self, frame: np.ndarray) -> None:
-        """Display the latest clean camera frame."""
+        """Store and display the latest clean camera frame."""
         self.latest_frame = frame.copy()
         self._render_frame()
 
     def _render_frame(self) -> None:
-        """Resize and render the current frame."""
+        """Process, resize, and render the current frame."""
         if self.latest_frame is None:
             return
 
@@ -53,7 +55,11 @@ class CameraPreview(tk.Frame):
         if width <= 1 or height <= 1:
             return
 
-        frame = self.latest_frame.copy()
+        frame, self.focus_score = self.processor.process(
+            self.latest_frame,
+            zoom=self.zoom,
+            focus_peaking=self.focus_peaking,
+        )
 
         if self.show_crosshair:
             self._draw_crosshair(frame)
@@ -76,9 +82,29 @@ class CameraPreview(tk.Frame):
         self.image_reference = ImageTk.PhotoImage(image=image)
         self.preview_label.configure(image=self.image_reference)
 
-    # ------------------------------------------------------------------
-    # Preview controls
-    # ------------------------------------------------------------------
+    def set_zoom(self, zoom: float) -> float:
+        """Set preview zoom and redraw."""
+        self.zoom = self.processor.clamp_zoom(zoom)
+        self._render_frame()
+        return self.zoom
+
+    def adjust_zoom(self, amount: float) -> float:
+        """Adjust preview zoom by the requested amount."""
+        return self.set_zoom(self.zoom + amount)
+
+    def reset_zoom(self) -> None:
+        """Restore the unzoomed preview."""
+        self.set_zoom(1.0)
+
+    def set_focus_peaking(self, enabled: bool) -> None:
+        """Enable or disable focus peaking."""
+        self.focus_peaking = bool(enabled)
+        self._render_frame()
+
+    def toggle_crosshair(self) -> None:
+        """Enable or disable the preview crosshair."""
+        self.show_crosshair = not self.show_crosshair
+        self._render_frame()
 
     def _draw_crosshair(self, frame: np.ndarray) -> None:
         """Draw a centered crosshair on the display copy."""
@@ -112,15 +138,9 @@ class CameraPreview(tk.Frame):
             return
 
         self.pending_resize = True
-
         self.after_idle(self._finish_resize)
 
     def _finish_resize(self) -> None:
         """Finish the pending preview redraw."""
         self.pending_resize = False
-        self._render_frame()
-
-    def toggle_crosshair(self) -> None:
-        """Enable or disable the preview crosshair."""
-        self.show_crosshair = not self.show_crosshair
         self._render_frame()

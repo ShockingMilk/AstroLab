@@ -7,9 +7,8 @@ from typing import Any
 
 from astro_assist.common.exceptions import ConfigurationError
 
-_SENSOR_MODE_PATTERN = re.compile(
-    r"^\d+:\d+:(8|10|12):P$"
-)
+_SENSOR_MODE_PATTERN = re.compile(r"^\d+:\d+:(8|10|12):P$")
+
 
 class ConfigLoader:
     """Load application settings and provide structured access."""
@@ -78,7 +77,9 @@ class ConfigLoader:
 
             profile_camera = profile.get("camera")
             if not isinstance(profile_camera, dict):
-                raise ConfigurationError(f"Profile '{profile_id}' requires camera settings.")
+                raise ConfigurationError(
+                    f"Profile '{profile_id}' requires camera settings."
+                )
 
             self._validate_dimensions(profile_camera, f"profile '{profile_id}'")
             self._validate_rotation(profile_camera, f"profile '{profile_id}'")
@@ -86,8 +87,14 @@ class ConfigLoader:
 
             if profile.get("enabled", True):
                 framerate = profile_camera.get("framerate")
-                if not isinstance(framerate, int) or isinstance(framerate, bool) or framerate <= 0:
-                    raise ConfigurationError(f"Profile '{profile_id}' requires a positive integer framerate.")
+                if (
+                    not isinstance(framerate, int)
+                    or isinstance(framerate, bool)
+                    or framerate <= 0
+                ):
+                    raise ConfigurationError(
+                        f"Profile '{profile_id}' requires a positive integer framerate."
+                    )
 
     @staticmethod
     def _validate_dimensions(
@@ -99,10 +106,14 @@ class ConfigLoader:
             value = settings.get(key)
 
             if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-                raise ConfigurationError(f"{label}: '{key}' must be a positive integer.")
+                raise ConfigurationError(
+                    f"{label}: '{key}' must be a positive integer."
+                )
 
             if value % 2:
-                raise ConfigurationError(f"{label}: '{key}' must be even for YUV420 output.")
+                raise ConfigurationError(
+                    f"{label}: '{key}' must be even for YUV420 output."
+                )
 
     @staticmethod
     def _validate_rotation(
@@ -123,7 +134,9 @@ class ConfigLoader:
         """Validate the sensor mode used to select a Picamera2 sensor."""
         sensor_mode = settings.get("sensor_mode")
 
-        if not isinstance(sensor_mode, str) or not _SENSOR_MODE_PATTERN.fullmatch(sensor_mode):
+        if not isinstance(sensor_mode, str) or not _SENSOR_MODE_PATTERN.fullmatch(
+            sensor_mode
+        ):
             raise ConfigurationError(
                 f"Profile '{profile_id}' has an invalid sensor_mode. "
                 "Expected width:height:bit-depth:P, for example "

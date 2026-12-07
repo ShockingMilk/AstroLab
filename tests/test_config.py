@@ -33,8 +33,8 @@ class TestConfigLoader(unittest.TestCase):
                         "width": 1280,
                         "height": 960,
                         "framerate": 10,
-                        "rotation": 180
-                    }
+                        "rotation": 180,
+                    },
                 }
             },
             "ui": {},

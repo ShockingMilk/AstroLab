@@ -1,8 +1,8 @@
 """High-level camera manager."""
 
-import numpy as np
+from typing import Any
 
-from typing import Any, Optional
+import numpy as np
 
 from astro_assist.camera.picamera_backend import PicameraBackend
 from astro_assist.common.enums import CameraState
@@ -64,7 +64,7 @@ class CameraManager:
         self.backend.stop()
         self.state = self.backend.state
 
-    def get_frame(self) -> Optional[np.ndarray]:
+    def get_frame(self) -> np.ndarray | None:
         """Return the newest BGR camera frame."""
         frame = self.backend.get_frame()
         self.state = self.backend.state

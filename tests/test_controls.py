@@ -1,7 +1,6 @@
 """Tests for live camera adjustment controls."""
 
 import unittest
-
 from unittest.mock import MagicMock
 
 from astro_assist.common.exceptions import CameraError
@@ -48,9 +47,7 @@ class LiveControlsPanelTests(unittest.TestCase):
             self.panel._exposure_value,
         )
 
-        self.panel.camera.set_controls.assert_called_once_with(
-            {"ExposureTime": 30000}
-        )
+        self.panel.camera.set_controls.assert_called_once_with({"ExposureTime": 30000})
 
     def test_float_slider_value_is_preserved(self) -> None:
         self.panel._on_scalar_change(
@@ -59,9 +56,7 @@ class LiveControlsPanelTests(unittest.TestCase):
             self.panel._decimal_value,
         )
 
-        self.panel.camera.set_controls.assert_called_once_with(
-            {"AnalogueGain": 2.5}
-        )
+        self.panel.camera.set_controls.assert_called_once_with({"AnalogueGain": 2.5})
 
     def test_scalar_change_updates_visible_value(self) -> None:
         self.panel._on_scalar_change(
@@ -106,9 +101,7 @@ class LiveControlsPanelTests(unittest.TestCase):
 
         self.panel._toggle_auto("AeEnable")
 
-        self.panel.camera.set_controls.assert_called_once_with(
-            {"AeEnable": False}
-        )
+        self.panel.camera.set_controls.assert_called_once_with({"AeEnable": False})
         self.panel._apply_auto_states.assert_called_once()
 
     def test_manual_controls_disabled_when_auto_is_enabled(self) -> None:
@@ -125,9 +118,7 @@ class LiveControlsPanelTests(unittest.TestCase):
 
         self.panel._apply_auto_states()
 
-        manual_control.configure.assert_called_once_with(
-            state="disabled"
-        )
+        manual_control.configure.assert_called_once_with(state="disabled")
 
     def test_manual_controls_enabled_when_auto_is_disabled(self) -> None:
         auto_variable = MagicMock()
@@ -143,19 +134,13 @@ class LiveControlsPanelTests(unittest.TestCase):
 
         self.panel._apply_auto_states()
 
-        manual_control.configure.assert_called_once_with(
-            state="normal"
-        )
+        manual_control.configure.assert_called_once_with(state="normal")
 
     def test_successful_adjustment_updates_status(self) -> None:
         self.panel._apply_controls({"Brightness": 0.5})
 
-        self.panel.camera.set_controls.assert_called_once_with(
-            {"Brightness": 0.5}
-        )
-        self.panel.on_status.assert_called_once_with(
-            "Camera adjustments updated"
-        )
+        self.panel.camera.set_controls.assert_called_once_with({"Brightness": 0.5})
+        self.panel.on_status.assert_called_once_with("Camera adjustments updated")
 
     def test_camera_error_is_reported_without_crashing(self) -> None:
         self.panel.camera.set_controls.side_effect = CameraError(

@@ -1,14 +1,14 @@
 """High-level camera management and frame conversion."""
 
-import cv2
-import numpy as np
 import subprocess
 
-from typing import Optional
+import cv2
+import numpy as np
 
 from astro_assist.camera.process import CameraProcess
 from astro_assist.common.enums import CameraState
 from astro_assist.common.exceptions import CameraError
+
 
 class CameraManager:
     """Manage camera settings, process state, and image frames."""
@@ -23,8 +23,8 @@ class CameraManager:
         self.rotation = 0
         self.sensor_mode = ""
 
-        self.process: Optional[CameraProcess] = None
-        self._pending_frame: Optional[bytes] = None
+        self.process: CameraProcess | None = None
+        self._pending_frame: bytes | None = None
 
         self._apply_settings(self.settings)
 
@@ -55,20 +55,22 @@ class CameraManager:
         if self.sensor_mode:
             command.extend(["--mode", self.sensor_mode])
 
-        command.extend([
-            "--codec",
-            self.settings.get("pixel_format", "yuv420"),
-            "--width",
-            str(self.width),
-            "--height",
-            str(self.height),
-            "--framerate",
-            str(self.framerate),
-            "--rotation",
-            str(self.rotation),
-            "--output",
-            "-",
-        ])
+        command.extend(
+            [
+                "--codec",
+                self.settings.get("pixel_format", "yuv420"),
+                "--width",
+                str(self.width),
+                "--height",
+                str(self.height),
+                "--framerate",
+                str(self.framerate),
+                "--rotation",
+                str(self.rotation),
+                "--output",
+                "-",
+            ]
+        )
 
         return command
 
@@ -170,7 +172,7 @@ class CameraManager:
                 f"Details: {original_error}"
             ) from original_error
 
-    def get_frame(self) -> Optional[np.ndarray]:
+    def get_frame(self) -> np.ndarray | None:
         """Return the newest camera frame as a BGR image."""
         if self._pending_frame is not None:
             raw_frame = self._pending_frame
@@ -186,7 +188,9 @@ class CameraManager:
             return None
 
         try:
-            yuv_frame = np.frombuffer(raw_frame, dtype=np.uint8).reshape((self.height * 3 // 2, self.width))
+            yuv_frame = np.frombuffer(raw_frame, dtype=np.uint8).reshape(
+                (self.height * 3 // 2, self.width)
+            )
 
             return cv2.cvtColor(yuv_frame, cv2.COLOR_YUV2BGR_I420)
 

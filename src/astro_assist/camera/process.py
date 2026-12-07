@@ -3,7 +3,7 @@
 import queue
 import subprocess
 import threading
-from typing import Optional
+
 
 class CameraProcess:
     """Start, monitor, and stop a camera streaming process."""
@@ -15,12 +15,12 @@ class CameraProcess:
         self.command = command
         self.frame_size = frame_size
 
-        self.process: Optional[subprocess.Popen[bytes]] = None
+        self.process: subprocess.Popen[bytes] | None = None
         self.frame_queue: queue.Queue[bytes] = queue.Queue(maxsize=1)
 
-        self.reader_thread: Optional[threading.Thread] = None
+        self.reader_thread: threading.Thread | None = None
         self.running = False
-        self.error_message: Optional[str] = None
+        self.error_message: str | None = None
 
     def start(self) -> None:
         """Start the camera process and its frame reader."""
@@ -80,21 +80,21 @@ class CameraProcess:
         self.reader_thread = None
         self._clear_frame_queue()
 
-    def get_frame(self) -> Optional[bytes]:
+    def get_frame(self) -> bytes | None:
         """Return the newest available raw frame."""
         try:
             return self.frame_queue.get_nowait()
         except queue.Empty:
             return None
 
-    def wait_for_frame(self, timeout: float) -> Optional[bytes]:
+    def wait_for_frame(self, timeout: float) -> bytes | None:
         """Wait for a complete frame, up to the specified timeout."""
         try:
             return self.frame_queue.get(timeout=timeout)
         except queue.Empty:
             return None
 
-    def _read_exact(self, size: int) -> Optional[bytes]:
+    def _read_exact(self, size: int) -> bytes | None:
         """Read exactly one frame from the camera stream."""
         if self.process is None or self.process.stdout is None:
             return None

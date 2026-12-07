@@ -2,14 +2,15 @@
 
 import time
 import tkinter as tk
-
 from typing import Any
 
 from astro_assist.camera.manager import CameraManager
 from astro_assist.common.exceptions import CameraError
 from astro_assist.ui.controls import ControlPanel, LiveControlsPanel
 from astro_assist.ui.preview import CameraPreview
+from astro_assist.ui.preview_tools import PreviewTools
 from astro_assist.ui.status_bar import StatusBar
+
 
 class MainWindow:
     """Own the application window and coordinate UI updates."""
@@ -25,9 +26,7 @@ class MainWindow:
         self.settings = settings
 
         self.running = True
-        self.fullscreen = bool(
-            settings["application"].get("fullscreen", True)
-        )
+        self.fullscreen = bool(settings["application"].get("fullscreen", True))
         self.profiles = settings["profiles"]
         self.current_profile = "0"
         self.live_controls_open = False
@@ -65,7 +64,7 @@ class MainWindow:
         self.root.update_idletasks()
 
     def _create_layout(self) -> None:
-        """Create the header, preview, adjustments, controls, and status."""
+        """Create the header, preview, tools, controls, and status."""
         ui = self.settings["ui"]
         application = self.settings["application"]
         background = ui.get("background", "#101010")
@@ -93,6 +92,20 @@ class MainWindow:
             padx=ui.get("preview_padding", 4),
         )
 
+        self.preview_tools = PreviewTools(
+            parent=self.root,
+            settings=ui,
+            on_zoom_in=self._handle_zoom_in,
+            on_zoom_out=self._handle_zoom_out,
+            on_zoom_reset=self._handle_zoom_reset,
+            on_focus_toggle=self._handle_focus_toggle,
+        )
+        self.preview_tools.grid(
+            row=2,
+            column=0,
+            sticky="ew",
+        )
+
         self.live_controls = LiveControlsPanel(
             parent=self.root,
             camera=self.camera,
@@ -100,7 +113,7 @@ class MainWindow:
             on_status=self.status_message,
         )
         self.live_controls.grid(
-            row=2,
+            row=3,
             column=0,
             sticky="ew",
         )
@@ -114,8 +127,7 @@ class MainWindow:
         }
 
         for profile_id in self.profiles:
-            callbacks[f"profile:{profile_id}"] = (
-                lambda selected_id=profile_id:
+            callbacks[f"profile:{profile_id}"] = lambda selected_id=profile_id: (
                 self._handle_profile(selected_id)
             )
 
@@ -130,7 +142,7 @@ class MainWindow:
             ),
         )
         self.controls.grid(
-            row=3,
+            row=4,
             column=0,
             sticky="ew",
         )
@@ -140,7 +152,7 @@ class MainWindow:
             settings=ui,
         )
         self.status.grid(
-            row=4,
+            row=5,
             column=0,
             sticky="ew",
         )
@@ -173,8 +185,7 @@ class MainWindow:
 
             self.root.bind(
                 profile_id,
-                lambda event, selected_id=profile_id:
-                self._handle_profile(selected_id),
+                lambda event, selected_id=profile_id: self._handle_profile(selected_id),
             )
 
     def _update_profile_display(self) -> None:
@@ -204,9 +215,7 @@ class MainWindow:
             return
 
         profile_name = profile.get("name", profile_id)
-        self.status.update_status(
-            f"Camera: Switching to {profile_name}..."
-        )
+        self.status.update_status(f"Camera: Switching to {profile_name}...")
         self.root.update_idletasks()
 
         camera_settings = self.settings["camera"].copy()
@@ -218,9 +227,7 @@ class MainWindow:
             self.status.update_status(str(exc))
 
             if self.camera.state.value == "streaming":
-                self.status.update_status(
-                    "Camera: Previous profile restored"
-                )
+                self.status.update_status("Camera: Previous profile restored")
             return
 
         self.current_profile = profile_id
@@ -239,6 +246,36 @@ class MainWindow:
         """Toggle the camera preview crosshair."""
         self.preview.toggle_crosshair()
 
+    def _handle_zoom_in(
+        self,
+        event: tk.Event | None = None,
+    ) -> None:
+        """Increase digital preview zoom."""
+        zoom = self.preview.adjust_zoom(self.preview.processor.ZOOM_STEP)
+        self.preview_tools.update_zoom(zoom)
+
+    def _handle_zoom_out(
+        self,
+        event: tk.Event | None = None,
+    ) -> None:
+        """Decrease digital preview zoom."""
+        zoom = self.preview.adjust_zoom(-self.preview.processor.ZOOM_STEP)
+        self.preview_tools.update_zoom(zoom)
+
+    def _handle_zoom_reset(
+        self,
+        event: tk.Event | None = None,
+    ) -> None:
+        """Reset digital preview zoom."""
+        self.preview.reset_zoom()
+        self.preview_tools.update_zoom(self.preview.zoom)
+
+    def _handle_focus_toggle(self, enabled: bool) -> None:
+        """Enable or disable focus peaking."""
+        self.preview.set_focus_peaking(enabled)
+        state = "enabled" if enabled else "disabled"
+        self.status.update_status(f"Focus peaking {state}")
+
     def _handle_live_controls(
         self,
         event: tk.Event | None = None,
@@ -251,9 +288,7 @@ class MainWindow:
             self.live_controls.grid()
             self.live_controls_open = True
 
-        self.controls.set_live_controls_open(
-            self.live_controls_open
-        )
+        self.controls.set_live_controls_open(self.live_controls_open)
 
     def _handle_exit(
         self,
@@ -293,6 +328,7 @@ class MainWindow:
 
             if frame is not None:
                 self.preview.display_frame(frame)
+                self.preview_tools.update_focus_score(self.preview.focus_score)
 
                 current_time = time.monotonic()
                 elapsed = current_time - self.last_frame_time
@@ -304,23 +340,16 @@ class MainWindow:
 
                 status_parts = [
                     f"Camera: {self.camera.state.value.upper()}",
-                    (
-                        f"Display: {self.root.winfo_width()}x"
-                        f"{self.root.winfo_height()}"
-                    ),
+                    (f"Display: {self.root.winfo_width()}x{self.root.winfo_height()}"),
                 ]
 
                 if self.settings["ui"].get("show_fps", True):
-                    status_parts.append(
-                        f"Preview: {self.fps:.1f} FPS"
-                    )
+                    status_parts.append(f"Preview: {self.fps:.1f} FPS")
 
                 self.status.update_status("  |  ".join(status_parts))
 
             elif self.camera.state.value == "error":
-                self.status.update_status(
-                    "Camera: ERROR - check camera process"
-                )
+                self.status.update_status("Camera: ERROR - check camera process")
 
         except CameraError as exc:
             self.status.update_status(f"Camera: ERROR - {exc}")

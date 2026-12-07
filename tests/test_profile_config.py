@@ -3,7 +3,6 @@
 import json
 import tempfile
 import unittest
-
 from pathlib import Path
 
 from astro_assist.common.exceptions import ConfigurationError
@@ -59,7 +58,7 @@ class ConfigLoaderTests(unittest.TestCase):
 
     def load_settings(self, settings: dict) -> ConfigLoader:
         """Write settings to a temporary file and load them."""
-        temporary_file = tempfile.NamedTemporaryFile(
+        temporary_file = tempfile.NamedTemporaryFile( # noqa SIM115
             mode="w",
             suffix=".json",
             encoding="utf-8",
@@ -91,9 +90,7 @@ class ConfigLoaderTests(unittest.TestCase):
 
     def test_invalid_sensor_mode_is_rejected(self) -> None:
         settings = valid_settings()
-        settings["profiles"]["1"]["camera"]["sensor_mode"] = (
-            "2028x1520"
-        )
+        settings["profiles"]["1"]["camera"]["sensor_mode"] = "2028x1520"
 
         with self.assertRaises(ConfigurationError):
             self.load_settings(settings)

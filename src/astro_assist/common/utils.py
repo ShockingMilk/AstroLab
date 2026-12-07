@@ -2,11 +2,10 @@
 
 import json
 import re
-import shutil
 import subprocess
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Callable, Mapping, TypeVar
-
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 

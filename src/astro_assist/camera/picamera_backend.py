@@ -5,13 +5,12 @@ import numbers
 import queue
 import re
 import threading
-import numpy as np
+from typing import Any
 
-from typing import Any, Optional
+import numpy as np
 
 from astro_assist.common.enums import CameraState
 from astro_assist.common.exceptions import CameraError
-
 
 _SENSOR_MODE_PATTERN = re.compile(r"^(\d+):(\d+):(8|10|12):P$")
 
@@ -38,10 +37,10 @@ class PicameraBackend:
 
         self._camera: Any = None
         self._frame_queue: queue.Queue[np.ndarray] = queue.Queue(maxsize=1)
-        self._capture_thread: Optional[threading.Thread] = None
+        self._capture_thread: threading.Thread | None = None
         self._stop_event = threading.Event()
         self._first_frame_event = threading.Event()
-        self._error_message: Optional[str] = None
+        self._error_message: str | None = None
 
         # Protect camera control and metadata operations from one another.
         self._camera_lock = threading.RLock()
@@ -78,7 +77,7 @@ class PicameraBackend:
         return tuple(map(int, match.groups()))
 
     @property
-    def error_message(self) -> Optional[str]:
+    def error_message(self) -> str | None:
         """Return the latest camera capture error."""
         return self._error_message
 
@@ -122,7 +121,9 @@ class PicameraBackend:
         limits = supported[name]
 
         if not isinstance(limits, (tuple, list)) or len(limits) != 3:
-            raise CameraError(f"The '{name}' control does not expose a supported range.")
+            raise CameraError(
+                f"The '{name}' control does not expose a supported range."
+            )
 
         minimum, maximum, default = limits
         current = self.get_controls().get(name)
@@ -152,17 +153,13 @@ class PicameraBackend:
         # Boolean controls, such as AeEnable and AwbEnable.
         if isinstance(minimum, bool) and isinstance(maximum, bool):
             if not isinstance(value, bool):
-                raise CameraError(
-                    f"The '{name}' control requires a boolean value."
-                )
+                raise CameraError(f"The '{name}' control requires a boolean value.")
             return
 
         # ColourGains is a two-value control with shared scalar limits.
         if name == "ColourGains":
             if not isinstance(value, (tuple, list)) or len(value) != 2:
-                raise CameraError(
-                    "ColourGains requires two values: red and blue."
-                )
+                raise CameraError("ColourGains requires two values: red and blue.")
 
             for channel, item in zip(("red", "blue"), value):
                 if (
@@ -182,13 +179,9 @@ class PicameraBackend:
             return
 
         # Tuple controls with separate limits, such as ScalerCrop.
-        if isinstance(minimum, (tuple, list)) and isinstance(
-            maximum, (tuple, list)
-        ):
+        if isinstance(minimum, (tuple, list)) and isinstance(maximum, (tuple, list)):
             if not isinstance(value, (tuple, list)):
-                raise CameraError(
-                    f"The '{name}' control requires a tuple/list value."
-                )
+                raise CameraError(f"The '{name}' control requires a tuple/list value.")
 
             if len(value) != len(minimum) or len(value) != len(maximum):
                 raise CameraError(
@@ -221,9 +214,7 @@ class PicameraBackend:
             or not isinstance(value, numbers.Real)
             or not math.isfinite(value)
         ):
-            raise CameraError(
-                f"The '{name}' control requires a finite numeric value."
-            )
+            raise CameraError(f"The '{name}' control requires a finite numeric value.")
 
         if value < minimum or value > maximum:
             raise CameraError(
@@ -237,9 +228,7 @@ class PicameraBackend:
             and isinstance(maximum, numbers.Integral)
             and not isinstance(value, numbers.Integral)
         ):
-            raise CameraError(
-                f"The '{name}' control requires an integer value."
-            )
+            raise CameraError(f"The '{name}' control requires an integer value.")
 
     def set_controls(self, controls: dict[str, Any]) -> None:
         """Validate and apply runtime controls without restarting the camera."""
@@ -260,14 +249,14 @@ class PicameraBackend:
 
         # If a manual value is requested, disable the corresponding automatic
         # mode in the same Picamera2 control update.
-        for manual_name, (auto_name, disabled_value) in (
-            _MANUAL_AUTO_PAIRS.items()
-        ):
+        for manual_name, (auto_name, disabled_value) in _MANUAL_AUTO_PAIRS.items():
             if manual_name not in requested:
                 continue
 
             if auto_name in requested and requested[auto_name] != disabled_value:
-                raise CameraError(f"'{manual_name}' requires '{auto_name}' to be disabled.")
+                raise CameraError(
+                    f"'{manual_name}' requires '{auto_name}' to be disabled."
+                )
 
             if auto_name in supported:
                 requested.setdefault(auto_name, disabled_value)
@@ -344,7 +333,10 @@ class PicameraBackend:
             timeout = float(self.settings.get("startup_timeout", 10))
 
             if not self._first_frame_event.wait(timeout):
-                raise CameraError(self._error_message or "Timed out waiting for the first camera frame.")
+                raise CameraError(
+                    self._error_message
+                    or "Timed out waiting for the first camera frame."
+                )
 
             if self._error_message:
                 raise CameraError(self._error_message)
@@ -386,7 +378,7 @@ class PicameraBackend:
 
                 self._first_frame_event.set()
 
-        except Exception as exc:
+        except Exception as exc: # noqa: BLE001
             if not self._stop_event.is_set():
                 self._error_message = str(exc)
                 self.state = CameraState.ERROR
@@ -394,7 +386,7 @@ class PicameraBackend:
         finally:
             self._first_frame_event.set()
 
-    def get_frame(self) -> Optional[np.ndarray]:
+    def get_frame(self) -> np.ndarray | None:
         """Return the newest available frame as a BGR NumPy array."""
         try:
             return self._frame_queue.get_nowait()
@@ -403,10 +395,7 @@ class PicameraBackend:
 
     def stop(self) -> None:
         """Stop capture, wait for its thread, then close camera resources."""
-        if (
-            self.state == CameraState.DISCONNECTED
-            and self._camera is None
-        ):
+        if self.state == CameraState.DISCONNECTED and self._camera is None:
             return
 
         self.state = CameraState.STOPPING
@@ -425,21 +414,23 @@ class PicameraBackend:
         if camera is not None:
             try:
                 camera.stop()
-            except Exception:
+            except Exception: # noqa BLE001
                 pass
 
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=5)
 
             if thread.is_alive():
-                self._error_message = "Camera capture thread did not stop within 5 seconds."
+                self._error_message = (
+                    "Camera capture thread did not stop within 5 seconds."
+                )
                 self.state = CameraState.ERROR
                 return
 
         if camera is not None:
             try:
                 camera.close()
-            except Exception:
+            except Exception: # noqa BLE001
                 pass
 
         self._camera = None
